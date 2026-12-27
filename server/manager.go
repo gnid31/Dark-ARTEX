@@ -495,9 +495,11 @@ const (
 	// Dark-ARTEX: raised from the upstream 3 to run more intents in parallel per
 	// task by default. This is RAM-bound — every worker is a full agent with its
 	// own sandbox container + LLM context — so it is NOT unbounded (unbounded = OOM
-	// crash). Tune it per machine at runtime via the "workers" setting; this is just
-	// the out-of-the-box default.
-	defaultWorkers = 8
+	// crash). 16 targets a strong hunt box (>=10-16 GiB RAM + a high-rate LLM key);
+	// on a small 4 GiB VPS lower it via the "workers" setting (there is no upper
+	// clamp either way). Tune per machine at runtime; this is just the out-of-the-box
+	// default.
+	defaultWorkers = 16
 	// defaultConcurrencyLimit is the simultaneous-running-task cap when the feature
 	// is enabled but no explicit limit was saved.
 	defaultConcurrencyLimit = 5
