@@ -50,10 +50,10 @@ const (
 
 // cleanRoomSlots bounds the clean-room sessions that run at the same time. The
 // others wait as pending retests.
-// Dark-ARTEX: raised 2 -> 4. Clean-room now runs on every severity (not just
-// high/critical), so 2 serialized verification badly behind 16 workers. Kept
-// deliberately low vs the worker count: a clean-room session spawns a heavy
-// independent retest, so unbounding this would OOM a small box.
+// Dark-ARTEX: raised 2 -> 4 so high/critical verification keeps up with the
+// higher worker count (16). Kept deliberately low vs the worker count: a
+// clean-room session spawns a heavy independent retest, so unbounding this
+// would OOM a small box.
 var cleanRoomSlots = make(chan struct{}, 4)
 
 var errCleanRoomTimeout = errors.New("the clean-room session reached its time limit")
@@ -90,9 +90,14 @@ func (s *Server) recordReportVerification(ctx context.Context, findingID int64, 
 			}
 		}
 		decide = func(current *db.DBFinding, runs []db.CleanRoomRun) (string, string, *db.CleanRoomRecord) {
-			// Dark-ARTEX: clean-room re-verification applies to EVERY severity
-			// (upstream restricted it to high/critical), so no finding is marked
-			// verified without an independent reproduction + negative control.
+			// Dark-ARTEX: clean-room re-verification is for high/critical findings
+			// only (per user: "chỉ cần verify bug high or critical"). Lower
+			// severities keep their S1-based verification without an extra
+			// independent reproduction.
+			severity := db.NormalizeSeverity(current.Severity)
+			if severity != "high" && severity != "critical" {
+				return status, note, nil
+			}
 			if current.VerificationStatus == db.VerificationVerified {
 				kept := current.VerificationNote
 				if kept == "" {
