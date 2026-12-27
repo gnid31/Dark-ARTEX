@@ -559,6 +559,13 @@ func (s *Server) toolUpdateFindingReport() actool.CoreTool {
 			if err := report.UnsupportedClaim(a.Report); err != nil {
 				return actool.Errorf("report not saved: " + err.Error()), nil
 			}
+			// Dark-ARTEX: enforce the standard report template — refuse a stub
+			// report that is missing core sections, so every finding carries a
+			// complete detailed report.
+			if missing := report.MissingSections(a.Report); len(missing) > 0 {
+				return actool.Errorf("report not saved: missing required sections: " + strings.Join(missing, ", ") +
+					". Use the standard template headings: ## Overview, ## Impact, ## Reproduction steps, ## Evidence, ## PoC, ## Remediation."), nil
+			}
 			n, err := s.m.pg.SetFindingReportVersionByNodeID(ctx, nodeID, a.Report, a.EvidenceVersion)
 			if err != nil {
 				return actool.Errorf(err.Error()), nil

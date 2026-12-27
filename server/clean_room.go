@@ -54,14 +54,16 @@ var cleanRoomSlots = make(chan struct{}, 2)
 
 var errCleanRoomTimeout = errors.New("the clean-room session reached its time limit")
 
-// cleanRoomEnabled reads the switch, off by default. It is read when a report
-// is saved, so a change needs no new task.
+// cleanRoomEnabled reads the switch. Dark-ARTEX: ON by default so every finding
+// is independently re-tested (reproduced with a negative control) before it is
+// marked verified; set ARTEX_CLEAN_ROOM_RETEST=0 to turn it off. Read when a
+// report is saved, so a change needs no new task.
 func cleanRoomEnabled() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("ARTEX_CLEAN_ROOM_RETEST"))) {
-	case "1", "true", "on", "yes":
-		return true
+	case "0", "false", "off", "no":
+		return false
 	}
-	return false
+	return true
 }
 
 // onReportVerificationAttempt is an optional test hook invoked between
@@ -84,10 +86,9 @@ func (s *Server) recordReportVerification(ctx context.Context, findingID int64, 
 			}
 		}
 		decide = func(current *db.DBFinding, runs []db.CleanRoomRun) (string, string, *db.CleanRoomRecord) {
-			severity := db.NormalizeSeverity(current.Severity)
-			if severity != "high" && severity != "critical" {
-				return status, note, nil
-			}
+			// Dark-ARTEX: clean-room re-verification applies to EVERY severity
+			// (upstream restricted it to high/critical), so no finding is marked
+			// verified without an independent reproduction + negative control.
 			if current.VerificationStatus == db.VerificationVerified {
 				kept := current.VerificationNote
 				if kept == "" {
