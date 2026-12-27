@@ -29,21 +29,26 @@ func TestDefaultEnabledToolsCoverExecutors(t *testing.T) {
 	}
 }
 
-// TestEnabledToolsFromSettingNeverDisablesTheGate: an unset or malformed setting
-// must keep the defaults, not turn the rule system off.
-func TestEnabledToolsFromSettingNeverDisablesTheGate(t *testing.T) {
+// TestEnabledToolsFromSettingDefaultsOffButFailsClosed: Dark-ARTEX turns the
+// tool-call interception gate OFF on a fresh (unset) install for full autonomy,
+// but a present-but-malformed setting must still fail closed to the safe
+// defaults rather than silently leave the gate off.
+func TestEnabledToolsFromSettingDefaultsOffButFailsClosed(t *testing.T) {
+	// Fresh install: no setting saved → interception off (empty set).
+	if got := enabledToolsFromSetting("", false); len(got) != 0 {
+		t.Errorf("unset: enabled tools %v, want empty (autonomy default)", got)
+	}
+	// Present but malformed → fail closed to the defaults.
 	for _, tc := range []struct {
 		name string
 		val  string
-		ok   bool
 	}{
-		{"unset", "", false},
-		{"malformed", "{not json", true},
-		{"wrong shape", `"Bash"`, true},
+		{"malformed", "{not json"},
+		{"wrong shape", `"Bash"`},
 	} {
-		got := enabledToolsFromSetting(tc.val, tc.ok)
+		got := enabledToolsFromSetting(tc.val, true)
 		if !got["Bash"] || !got["ExecuteExtraTool"] || !got["Monitor"] {
-			t.Errorf("%s: enabled tools %v, want the defaults", tc.name, got)
+			t.Errorf("%s: enabled tools %v, want the defaults (fail closed)", tc.name, got)
 		}
 	}
 	// A valid explicit list replaces the defaults.

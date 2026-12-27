@@ -487,8 +487,11 @@ func (i *Interceptor) SetCompleter(c Completer) {
 	i.mu.Unlock()
 }
 
-// defaultEnabledTools is the hard-coded set of tools that enter the intercept
-// rule system when no intercept_enabled_tools setting has been saved.
+// defaultEnabledTools is the hard-coded safe fallback set of tools that enter
+// the intercept rule system. Dark-ARTEX: this is NO LONGER the default on a
+// fresh install (interception is off by default for full autonomy — see
+// enabledToolsFromSetting); it is now only the fail-closed fallback used when a
+// saved intercept_enabled_tools value is present but malformed.
 var defaultEnabledTools = []string{
 	"Bash", "py_exec", "WebFetch", "web_search",
 	"shell_open", "shell_send",
@@ -569,15 +572,22 @@ func storeUnreadableDecision() Decision {
 // gate's set. A malformed value must not silently disable the gate, so it falls
 // back to the same defaults as an unset setting.
 func enabledToolsFromSetting(val string, ok bool) map[string]bool {
+	if !ok {
+		// Dark-ARTEX: on a fresh install (setting never saved) tool-call
+		// interception is OFF by default — the agent runs fully autonomously
+		// with no operator-approval gate. Re-enable per tool in System Settings.
+		// The sandbox, task scope/egress deny-by-default, and the target gate
+		// are separate layers and still apply.
+		return map[string]bool{}
+	}
 	m := make(map[string]bool, len(defaultEnabledTools))
 	for _, n := range defaultEnabledTools {
 		m[n] = true
 	}
-	if !ok {
-		return m
-	}
 	var names []string
 	if json.Unmarshal([]byte(val), &names) != nil {
+		// A malformed saved value must not silently disable the gate: fail
+		// closed to the safe default set (not the autonomy default above).
 		return m
 	}
 	names = withPyExec(names)
@@ -649,9 +659,10 @@ func (i *Interceptor) GetEnabledTools() ([]string, error) {
 		return nil, err
 	}
 	if !ok {
-		out := make([]string, len(defaultEnabledTools))
-		copy(out, defaultEnabledTools)
-		return out, nil
+		// Dark-ARTEX: fresh install → interception OFF by default (full
+		// autonomy), so the UI shows no enabled tools, matching the gate in
+		// enabledToolsFromSetting. Re-enable per tool to restore approval gating.
+		return []string{}, nil
 	}
 	var names []string
 	if err := json.Unmarshal([]byte(val), &names); err != nil {
