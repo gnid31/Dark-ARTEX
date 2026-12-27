@@ -492,7 +492,12 @@ const (
 	// key, so it only works on an anthropic-format profile pointed at DeepSeek.
 	deepSeekWebSearchBackend = "deepseek"
 	// defaultWorkers is the concurrent work-agent count when the setting is unset.
-	defaultWorkers = 3
+	// Dark-ARTEX: raised from the upstream 3 to run more intents in parallel per
+	// task by default. This is RAM-bound — every worker is a full agent with its
+	// own sandbox container + LLM context — so it is NOT unbounded (unbounded = OOM
+	// crash). Tune it per machine at runtime via the "workers" setting; this is just
+	// the out-of-the-box default.
+	defaultWorkers = 8
 	// defaultConcurrencyLimit is the simultaneous-running-task cap when the feature
 	// is enabled but no explicit limit was saved.
 	defaultConcurrencyLimit = 5
