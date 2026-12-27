@@ -50,7 +50,10 @@ var (
 
 // cleanRoomReplaySlots bounds the replays that run at the same time. They use no
 // model, so they do not wait for a clean-room session to end.
-var cleanRoomReplaySlots = make(chan struct{}, 2)
+// Dark-ARTEX: raised 2 -> 6. Replays are model-free (just independent HTTP
+// requests), far cheaper than a clean-room session, so they scale higher with
+// the raised worker count while staying bounded.
+var cleanRoomReplaySlots = make(chan struct{}, 6)
 
 var (
 	// What two or three independent requests cannot show, whatever they answer.

@@ -50,7 +50,11 @@ const (
 
 // cleanRoomSlots bounds the clean-room sessions that run at the same time. The
 // others wait as pending retests.
-var cleanRoomSlots = make(chan struct{}, 2)
+// Dark-ARTEX: raised 2 -> 4. Clean-room now runs on every severity (not just
+// high/critical), so 2 serialized verification badly behind 16 workers. Kept
+// deliberately low vs the worker count: a clean-room session spawns a heavy
+// independent retest, so unbounding this would OOM a small box.
+var cleanRoomSlots = make(chan struct{}, 4)
 
 var errCleanRoomTimeout = errors.New("the clean-room session reached its time limit")
 

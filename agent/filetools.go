@@ -126,7 +126,10 @@ type confinedFileTool struct {
 
 // Workers share the panel. Bound simultaneous scans across tasks before
 // allocating a file buffer or pinning an executor thread.
-var confinedGrepSlots = make(chan struct{}, 5)
+// Dark-ARTEX: raised 5 -> 24 so the higher default worker count (16) is not
+// bottlenecked on concurrent source greps. Still bounded (grep pins a buffer
+// and an executor thread), just no longer a 5-wide chokepoint.
+var confinedGrepSlots = make(chan struct{}, 24)
 
 func (t *confinedFileTool) Call(ctx context.Context, in json.RawMessage, tc *actool.ToolContext) (actool.Result, error) {
 	if t.Name() == "Grep" {
